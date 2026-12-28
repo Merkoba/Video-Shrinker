@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Video shrinker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:"Instrument Sans";font-weight:400;src:url(instrument-sans-latin-400-normal.woff2)}
+@font-face{font-family:"Instrument Sans";font-weight:600;src:url(instrument-sans-latin-600-normal.woff2)}
+@font-face{font-family:"Sofia Sans Condensed";font-weight:800;src:url(sofia-sans-condensed-latin-800-normal.woff2)}
+:root{color-scheme:light dark;--bg:light-dark(#ff5a36,#2b0c05);--on:light-dark(#200803,#ffe3da);--card:light-dark(#fff,#431609);--ink:light-dark(#200803,#ffe9e2);--soft:light-dark(#6b4a41,#e0b3a5);--line:light-dark(#e6d3cd,#6d2c1b);--btn:light-dark(#200803,#ff7a5a);--btnink:light-dark(#fff,#200803);--fill:light-dark(#ff5a36,#ff7a5a);--was:light-dark(#d9c5be,#7a3a29)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:auto;padding:24px max(16px,4vw) 48px}
+h1{font:800 clamp(40px,10vw,52px)/1.05 "Sofia Sans Condensed","Arial Narrow",sans-serif;margin:0 0 6px}
+p{margin:0}
+.strip{display:block;width:100%;height:auto;margin:18px 0}
+.card{background:var(--card);color:var(--ink);border-radius:14px;padding:18px;margin-top:14px}
+button,.pick{font-family:inherit;font-weight:600;font-size:16px;line-height:1.2;min-height:48px;padding:12px 18px;border-radius:10px;border:2px solid var(--btn);background:none;color:var(--ink);cursor:pointer}
+.main{background:var(--btn);color:var(--btnink)}
+button:disabled{opacity:.5;cursor:default}
+.pick{display:block;text-align:center;background:var(--btn);color:var(--btnink);font-size:18px;padding:18px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+:focus-visible,.pick:focus-within{outline:3px solid var(--fill);outline-offset:3px}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;padding:0;margin-bottom:8px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opts label{border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:block;position:relative}
+.opts input{position:absolute;opacity:0}
+.opts label:has(:checked){border-color:var(--fill);box-shadow:inset 0 0 0 1px var(--fill)}
+.opts label:has(:focus-visible){outline:3px solid var(--btn);outline-offset:2px}
+.opts b{display:block}.opts small,.soft{color:var(--soft);font-size:14px;line-height:1.4}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.row button{flex:1 1 auto}
+#mb{width:90px;font-family:inherit;font-size:16px;padding:10px;min-height:44px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.name{font-weight:600;overflow-wrap:anywhere}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center;margin-top:8px;font-weight:600;font-variant-numeric:tabular-nums}
+.bar i{display:block;height:22px;border-radius:4px;background:var(--was);min-width:4px}
+.bar i.new{background:var(--fill);transition:width .3s}
+video{display:block;width:100%;max-height:60vh;background:#000;border-radius:8px;margin-top:12px}
+progress{width:100%;height:12px;accent-color:var(--fill);margin-top:12px}
+.note{margin-top:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.field{margin-top:16px}.field>label{display:block;font-weight:600;margin-bottom:6px}
+select{width:100%;min-height:48px;font-family:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.quick button{padding:10px 4px;border-color:var(--line)}.quick button[aria-pressed=true]{background:var(--fill);border-color:var(--fill);color:#200803}
+.check{display:flex;gap:12px;align-items:center;min-height:48px;margin-top:12px;font-weight:600}.check input{width:24px;height:24px;accent-color:var(--fill)}
+</style></head><body><main>
+<h1>Video shrinker</h1>
+<p>Makes smaller copies of your videos before you upload them. Your videos stay on this phone.</p>
+<svg class="strip" id="strip" viewBox="0 0 720 150" role="img" aria-label="A long film strip squeezed into a short one"></svg>
+<div class="card">
+<button class="main" id="pick" style="width:100%;font-size:18px;padding:18px">Choose videos</button>
+<div class="field"><label for="crf">Quality (CRF)</label><div class="quick" id="quick"></div><select id="crf"></select>
+<p class="soft" style="margin-top:6px">A higher number makes a smaller file with lower quality.</p></div>
+<div class="field"><label for="res">Resolution</label><select id="res"><option value="0">Keep original</option><option value="2160">4K (2160p)</option><option value="1440">1440p</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select>
+<p class="soft" style="margin-top:6px">Videos already smaller than this keep their size.</p></div>
+<label class="check"><input type="checkbox" id="mute">Remove sound</label>
+<div class="row"><button class="main" id="go" disabled>Shrink videos</button></div>
+</div>
+<div id="list" aria-live="polite"></div>
+<p class="note">Keep the app open while it works. You can also share videos here from your gallery. Your originals aren't changed. Smaller copies don't keep the recording date or location.</p>
+</main>
+<script>{
+const $=i=>document.getElementById(i);
+{const f=(x,w,n)=>{let s=`<rect x="${x}" y="15" width="${w}" height="120" rx="6" fill="var(--btn)"/>`;const c=w/n;
+for(let i=0;i<n;i++){const a=x+i*c;s+=`<rect x="${a+c*.07}" y="38" width="${c*.86}" height="74" fill="var(--card)"/><path d="M${a+c*.07} 112L${a+c*.36} 66L${a+c*.55} 92L${a+c*.68} 78L${a+c*.93} 112Z" fill="var(--fill)"/><circle cx="${a+c*.72}" cy="56" r="${Math.min(8,c*.09)}" fill="var(--fill)"/>`;
+for(const y of [21,119])for(let k=0;k<3;k++)s+=`<rect x="${a+c*(.12+k*.3)}" y="${y}" width="${c*.14}" height="10" rx="2" fill="var(--bg)"/>`}return s};
+$('strip').innerHTML=f(0,440,4)+`<path d="M462 55L502 75L462 95Z" fill="var(--btn)"/>`+f(524,196,4)}
+
+
+const jobs=new Map();let running=false;
+const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e7?Math.round(b/1e6)+' MB':(b/1e6).toFixed(1)+' MB';
+const QUICK=[26,28,30,33];
+for(let i=18;i<=40;i++)$('crf').add(new Option(i+(i===18?' (best quality)':i===40?' (smallest file)':''),i));
+$('quick').innerHTML=QUICK.map(n=>`<button type="button" data-n="${n}">${n}</button>`).join('');
+let s={crf:26,res:1080,mute:false};try{s={...s,...JSON.parse(localStorage.settings||'{}')}}catch{}
+$('crf').value=s.crf;$('res').value=s.res;$('mute').checked=s.mute;
+const mark=()=>{for(const b of $('quick').children)b.setAttribute('aria-pressed',b.dataset.n===$('crf').value)};
+const read=()=>({crf:+$('crf').value,res:+$('res').value,mute:$('mute').checked});
+// New settings make finished videos available to shrink again; copies already saved stay in the gallery
+function changed(){mark();try{localStorage.settings=JSON.stringify(read())}catch{}
+ if(!running)for(const j of jobs.values())if(j.state!=='ready'){j.state='ready';j.msg='';j.link=null;show(j)}refresh()}
+$('quick').onclick=e=>{const n=e.target.dataset.n;if(n){$('crf').value=n;changed()}};
+for(const i of ['crf','res','mute'])$(i).onchange=changed;
+
+function card(j){const e=j.el=document.createElement('section');e.className='card';
+ e.innerHTML=`<div class="name"></div><div class="soft info"></div>
+ <div class="bar"><i></i><span class="a"></span></div><div class="bar nb" hidden><i class="new"></i><span class="b"></span></div>
+ <progress max="1" value="0" hidden aria-label="Progress"></progress><p class="msg" style="margin-top:10px"></p>
+ <div class="row"><button class="share main" hidden>Share</button><button class="open" hidden>Play</button><button class="del" hidden>Delete copy</button><button class="rm">Remove</button></div>`;
+ const q=j.q=s=>e.querySelector(s);q('.name').textContent=j.name;
+ const t=Math.round(j.dur/1000);q('.info').textContent=(j.w?`${j.w} × ${j.h}, `:'')+`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`+(j.hdr?', HDR':'');
+ q('.share').onclick=()=>Native.share(j.link);q('.open').onclick=()=>Native.view(j.link);
+ q('.del').onclick=()=>{const ok=Native.remove(j.link);if(ok){j.state='ready';j.link=null;j.msg='Copy deleted.'}else j.msg="The copy couldn't be deleted. Delete it from your gallery.";show(j);refresh()};
+ q('.rm').onclick=()=>{if(j.state==='work'){Native.cancel();return}jobs.delete(j.id);e.remove();refresh()};
+ $('list').append(e);show(j)}
+function show(j){const q=j.q,d=j.state==='done';
+ for(const c of ['.share','.open','.del'])q(c).hidden=!d;q('progress').hidden=j.state!=='work';q('.rm').textContent=j.state==='work'?'Cancel':'Remove';q('.rm').hidden=j.state==='wait';
+ const top=Math.max(j.size,d?j.out:0)||1;q('.bar i').style.width=j.size/top*100+'%';q('.a').textContent=fmt(j.size);
+ q('.nb').hidden=!d;if(d){q('.new').style.width=j.out/top*100+'%';q('.b').textContent=fmt(j.out)}
+ q('.msg').textContent=j.msg||''}
+function refresh(){const n=[...jobs.values()].filter(j=>j.state==='ready').length;$('go').disabled=running||!n;
+ $('go').textContent=running?'Working…':n>1?`Shrink ${n} videos`:n?'Shrink video':'Shrink videos';for(const i of ['crf','res','mute'])$(i).disabled=running;for(const b of $('quick').children)b.disabled=running}
+$('pick').onclick=()=>Native.pick();
+function next(){const j=[...jobs.values()].find(j=>j.state==='wait');if(!j){running=false;Native.busy(false);refresh();return}
+ j.state='work';j.msg='Starting…';j.t0=0;j.q('progress').value=0;show(j);const o=read();Native.start(j.id,o.crf,o.res,o.mute)}
+$('go').onclick=()=>{running=true;Native.busy(true);for(const j of jobs.values())if(j.state==='ready'){j.state='wait';j.msg='Waiting…';show(j)}refresh();next()};
+// Messages from MainActivity
+self.onNative=m=>{
+ if(m.type==='added'){for(const v of m.videos)if(!jobs.has(v.id)){const j={...v,state:'ready'};jobs.set(j.id,j);card(j)}refresh();return}
+ const j=jobs.get(m.id);if(!j)return;
+ if(m.type==='progress'){const now=performance.now();if(!j.t0){j.t0=now;j.f0=m.f}j.q('progress').value=m.f;
+  const left=(now-j.t0)*(1-m.f)/Math.max(1e-6,m.f-j.f0)/1000;
+  j.q('.msg').textContent=Math.floor(m.f*100)+'%'+(now-j.t0>5000&&m.f>j.f0?', '+(left<60?'less than a minute left':'about '+Math.ceil(left/60)+' min left'):'');return}
+ if(m.type==='done'){j.state='done';j.link=m.link;j.out=m.size;j.msg=(m.size<j.size?Math.round((1-m.size/j.size)*100)+'% smaller. ':'This came out no smaller than the original. Try a higher CRF. ')+'Saved in the Video shrinker album.'}
+ else{j.state=m.type==='cancelled'?'ready':'bad';j.msg=m.type==='cancelled'?'Cancelled.':m.text}
+ show(j);next()};
+mark();refresh();Native.ready();
+}</script></body></html>

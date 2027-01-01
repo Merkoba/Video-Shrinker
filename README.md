@@ -41,6 +41,10 @@ export ANDROID_HOME=/path/to/android-sdk
 
 The first build creates `signing-key.jks`. Keep it private and backed up: Android only installs an update over an existing app if both are signed with the same key. To use your own key, set `KEY` and `KEYPASS`.
 
+### Emulator
+
+Don't test on an Android emulator or virtual machine. It isn't necessary and it is too slow, especially in cloud sessions, so skip it: build the APK and try it on a real phone instead.
+
 ## How it works
 
 | File | What it does |
